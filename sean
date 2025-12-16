@@ -1,0 +1,360 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { Play, Pause, Activity, Volume2, Mic2, Music, Sliders } from 'lucide-react';
+
+const BassSimulator = () => {
+  const [activeTab, setActiveTab] = useState('pocket');
+
+  return (
+    <div className="flex flex-col h-screen bg-gray-900 text-gray-100 font-sans">
+      {/* Header */}
+      <div className="p-4 border-b border-gray-800 bg-gray-950 flex items-center justify-between">
+        <div className="flex items-center space-x-3">
+          <Music className="w-6 h-6 text-amber-500" />
+          <h1 className="text-xl font-bold text-amber-500">Sean Hurley 风格可视化模拟器</h1>
+        </div>
+        <div className="text-xs text-gray-500">专为时间有限的贝斯手设计</div>
+      </div>
+
+      {/* Navigation */}
+      <div className="flex bg-gray-900 p-2 space-x-2 justify-center">
+        <button
+          onClick={() => setActiveTab('pocket')}
+          className={`px-4 py-2 rounded-lg flex items-center space-x-2 transition-all ${
+            activeTab === 'pocket' ? 'bg-amber-600 text-white' : 'bg-gray-800 text-gray-400 hover:bg-gray-700'
+          }`}
+        >
+          <Activity size={18} />
+          <span>律动 (Pocket)</span>
+        </button>
+        <button
+          onClick={() => setActiveTab('mute')}
+          className={`px-4 py-2 rounded-lg flex items-center space-x-2 transition-all ${
+            activeTab === 'mute' ? 'bg-amber-600 text-white' : 'bg-gray-800 text-gray-400 hover:bg-gray-700'
+          }`}
+        >
+          <Sliders size={18} />
+          <span>制音 (Muting)</span>
+        </button>
+        <button
+          onClick={() => setActiveTab('eq')}
+          className={`px-4 py-2 rounded-lg flex items-center space-x-2 transition-all ${
+            activeTab === 'eq' ? 'bg-amber-600 text-white' : 'bg-gray-800 text-gray-400 hover:bg-gray-700'
+          }`}
+        >
+          <Volume2 size={18} />
+          <span>频段 (The Mix)</span>
+        </button>
+      </div>
+
+      {/* Main Content Area */}
+      <div className="flex-1 p-6 overflow-y-auto">
+        {activeTab === 'pocket' && <PocketVisualizer />}
+        {activeTab === 'mute' && <MuteVisualizer />}
+        {activeTab === 'eq' && <EqVisualizer />}
+      </div>
+    </div>
+  );
+};
+
+// --- Sub-Components ---
+
+// 1. Pocket Visualizer
+const PocketVisualizer = () => {
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [timing, setTiming] = useState(20); // -50 to 50 (ms delay)
+  const [beatIndex, setBeatIndex] = useState(0);
+  
+  // Animation ref
+  const requestRef = useRef<number>();
+  const startTimeRef = useRef<number>();
+  const bpm = 60;
+  const interval = 60000 / bpm; // 1000ms
+
+  useEffect(() => {
+    if (isPlaying) {
+      const animate = (time: number) => {
+        if (!startTimeRef.current) startTimeRef.current = time;
+        const progress = (time - startTimeRef.current) % interval;
+        
+        // Simple visual trigger logic
+        if (progress < 50) {
+            setBeatIndex(prev => (Date.now() % 2 === 0 ? 0 : 0)); // Force re-render slightly
+        }
+        
+        requestRef.current = requestAnimationFrame(animate);
+      };
+      requestRef.current = requestAnimationFrame(animate);
+    } else {
+      if (requestRef.current) cancelAnimationFrame(requestRef.current);
+      startTimeRef.current = undefined;
+    }
+    return () => {
+        if (requestRef.current) cancelAnimationFrame(requestRef.current);
+    }
+  }, [isPlaying]);
+
+  return (
+    <div className="max-w-2xl mx-auto space-y-8">
+      <div className="bg-gray-800 p-6 rounded-xl shadow-lg border border-gray-700">
+        <h2 className="text-2xl font-bold mb-4 text-white flex items-center">
+          <Activity className="mr-2 text-blue-400" /> 
+          寻找 "The Pocket"
+        </h2>
+        <p className="text-gray-400 mb-6 text-sm">
+          Sean Hurley 很少抢拍。他通常在底鼓（Kick）的**后面一点点**演奏。
+          观察下方的小球：红色是底鼓，蓝色是贝斯。让蓝色稍微晚于红色，但不要晚太多。
+        </p>
+
+        {/* Visualizer Track */}
+        <div className="relative h-32 bg-gray-900 rounded-lg overflow-hidden border border-gray-600 mb-8 flex items-center justify-center">
+            {/* Center Line (The Beat) */}
+            <div className="absolute top-0 bottom-0 w-1 bg-white/20 left-1/2 z-0"></div>
+            <div className="absolute top-2 left-2 text-xs text-gray-500">时间轴 (Time) &rarr;</div>
+
+            {/* Kick Drum Representation */}
+            <div className={`absolute transition-all duration-100 ease-out flex flex-col items-center
+                ${isPlaying ? 'animate-pulse-fast' : ''}`}
+                style={{ left: '50%', transform: 'translateX(-50%)' }}
+            >
+                <div className="w-12 h-12 bg-red-600 rounded-full shadow-[0_0_20px_rgba(220,38,38,0.6)] flex items-center justify-center text-xs font-bold text-white z-10">
+                    KICK
+                </div>
+                <div className="h-20 w-0.5 bg-red-600/50 mt-1"></div>
+            </div>
+
+            {/* Bass Note Representation */}
+            <div className={`absolute transition-all duration-300 ease-out flex flex-col items-center mt-12`}
+                style={{ 
+                    left: `calc(50% + ${timing * 2}px)`, // Visual exaggeration
+                    transform: 'translateX(-50%)' 
+                }}
+            >
+                 <div className="h-20 w-0.5 bg-blue-500/50 mb-1"></div>
+                <div className="w-10 h-10 bg-blue-500 rounded-full shadow-[0_0_20px_rgba(59,130,246,0.6)] flex items-center justify-center text-xs font-bold text-white z-10">
+                    BASS
+                </div>
+            </div>
+        </div>
+
+        {/* Controls */}
+        <div className="space-y-6">
+            <div className="flex justify-between text-sm font-medium text-gray-400">
+                <span>Rushing (抢拍)</span>
+                <span className="text-white">On Beat (正拍)</span>
+                <span className="text-amber-400">Laid Back (Sean Style)</span>
+            </div>
+            
+            <input 
+                type="range" 
+                min="-50" 
+                max="50" 
+                value={timing} 
+                onChange={(e) => setTiming(parseInt(e.target.value))}
+                className="w-full h-3 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-amber-500"
+            />
+            
+            <div className="text-center">
+                <div className={`text-2xl font-mono font-bold ${
+                    timing < -5 ? 'text-red-400' : 
+                    timing > 30 ? 'text-yellow-400' : 
+                    timing > 5 ? 'text-green-400' : 'text-gray-200'
+                }`}>
+                    {timing > 0 ? `+${timing}ms` : `${timing}ms`}
+                </div>
+                <div className="text-sm text-gray-500 mt-1">
+                    {timing < -5 ? "太急躁了 (Too Rushing)" : 
+                     timing > 30 ? "太拖了 (Too Dragging)" : 
+                     timing > 5 ? "完美区间 (In The Pocket)" : "有些机械 (Robotic)"}
+                </div>
+            </div>
+            
+            <div className="flex justify-center">
+                <button 
+                    onClick={() => setIsPlaying(!isPlaying)}
+                    className="flex items-center px-6 py-3 bg-amber-600 hover:bg-amber-700 text-white rounded-full font-bold transition-colors"
+                >
+                    {isPlaying ? <Pause className="mr-2" /> : <Play className="mr-2" />}
+                    {isPlaying ? "停止模拟" : "开始模拟律动"}
+                </button>
+            </div>
+        </div>
+      </div>
+      
+      <div className="bg-gray-800/50 p-4 rounded-lg border border-gray-700">
+        <h3 className="font-bold text-amber-500 mb-2">练习建议：</h3>
+        <ul className="list-disc list-inside text-sm text-gray-300 space-y-1">
+            <li>把滑块调到 <strong>+15ms 到 +25ms</strong> 之间。</li>
+            <li>闭上眼睛，想象你的手指在听到底鼓声音<strong>之后</strong>的一瞬间才触弦。</li>
+            <li>这就是 Sean Hurley 让歌曲听起来“很宽、很稳”的秘密。</li>
+        </ul>
+      </div>
+    </div>
+  );
+};
+
+// 2. Mute Visualizer
+const MuteVisualizer = () => {
+    const [mode, setMode] = useState<'open' | 'muted'>('open');
+    const [isAnimating, setIsAnimating] = useState(false);
+
+    const triggerNote = () => {
+        setIsAnimating(true);
+        setTimeout(() => setIsAnimating(false), 2000);
+    };
+
+    return (
+        <div className="max-w-2xl mx-auto space-y-8">
+            <div className="bg-gray-800 p-6 rounded-xl shadow-lg border border-gray-700">
+                <h2 className="text-2xl font-bold mb-4 text-white flex items-center">
+                    <Sliders className="mr-2 text-green-400" />
+                    音符形状 (Note Shape)
+                </h2>
+                <p className="text-gray-400 mb-6 text-sm">
+                    Sean Hurley 使用**左手制音 (Left Hand Muting)** 来切断声音。
+                    观察下面的波形：你需要制造“方块状”的声音，而不是“拖泥带水”的声音。
+                </p>
+
+                {/* Waveform Visualization */}
+                <div className="h-48 bg-gray-900 rounded-lg border border-gray-600 relative overflow-hidden flex items-end mb-6">
+                     <div className="absolute top-2 right-2 text-xs text-gray-600">振幅 (Volume) vs 时间 (Time)</div>
+                    
+                    {/* SVG Waveform */}
+                    <svg className="w-full h-full" preserveAspectRatio="none">
+                        {isAnimating && mode === 'open' ? (
+                            <path 
+                                d="M0,192 Q20,10 50,20 Q100,30 200,60 Q400,120 600,192 L600,192 L0,192 Z" 
+                                className="fill-purple-500/50 stroke-purple-500 stroke-2 animate-pulse-slow origin-bottom"
+                            />
+                        ) : isAnimating && mode === 'muted' ? (
+                            <path 
+                                d="M0,192 L20,20 L150,25 L150,192 L0,192 Z" 
+                                className="fill-amber-500/50 stroke-amber-500 stroke-2"
+                            />
+                        ) : null}
+                    </svg>
+
+                    {/* Labels */}
+                    {!isAnimating && (
+                        <div className="absolute inset-0 flex items-center justify-center text-gray-600 text-sm">
+                            点击下方按钮播放音符
+                        </div>
+                    )}
+                </div>
+
+                {/* Controls */}
+                <div className="grid grid-cols-2 gap-4 mb-6">
+                    <button 
+                        onClick={() => { setMode('open'); triggerNote(); }}
+                        className={`p-4 rounded-lg border-2 flex flex-col items-center ${
+                            mode === 'open' ? 'border-purple-500 bg-purple-900/20' : 'border-gray-700 hover:bg-gray-700'
+                        }`}
+                    >
+                        <span className="text-lg font-bold text-white mb-1">普通弹奏 (Open)</span>
+                        <span className="text-xs text-gray-400">延音长，自然衰减</span>
+                        <div className="mt-2 w-full h-1 bg-gradient-to-r from-purple-500 to-transparent"></div>
+                    </button>
+
+                    <button 
+                        onClick={() => { setMode('muted'); triggerNote(); }}
+                        className={`p-4 rounded-lg border-2 flex flex-col items-center ${
+                            mode === 'muted' ? 'border-amber-500 bg-amber-900/20' : 'border-gray-700 hover:bg-gray-700'
+                        }`}
+                    >
+                        <span className="text-lg font-bold text-white mb-1">左手制音 (Muted)</span>
+                        <span className="text-xs text-gray-400">音头大，马上切断</span>
+                        <div className="mt-2 w-16 h-1 bg-amber-500"></div>
+                    </button>
+                </div>
+
+                <div className="bg-black/30 p-4 rounded text-sm text-gray-300">
+                    <strong>视觉解读：</strong> <br/>
+                    {mode === 'open' 
+                        ? "看那个紫色的长坡。这是普通贝斯的声音，它会跟吉他和键盘的延音打架，让音乐听起来很浑浊。"
+                        : "看那个琥珀色的方块。这就是 Sean 的声音。起音 (Attack) 很猛，然后像刀切一样突然停止。这留出了巨大的空间给鼓声呼吸。"}
+                </div>
+            </div>
+        </div>
+    );
+};
+
+// 3. EQ Visualizer
+const EqVisualizer = () => {
+    const [toneMode, setToneMode] = useState<'bedroom' | 'studio'>('studio');
+
+    return (
+        <div className="max-w-2xl mx-auto space-y-8">
+            <div className="bg-gray-800 p-6 rounded-xl shadow-lg border border-gray-700">
+                <h2 className="text-2xl font-bold mb-4 text-white flex items-center">
+                    <Volume2 className="mr-2 text-pink-400" />
+                    混音位置 (The Mix)
+                </h2>
+                <p className="text-gray-400 mb-6 text-sm">
+                    为什么 P-Bass + Flatwounds 听起来那么“贵”？因为它不抢戏。
+                    切换下方模式，看看它在频谱里的位置。
+                </p>
+
+                {/* Spectrum Analyzer */}
+                <div className="relative h-64 bg-gray-900 rounded-lg border border-gray-600 overflow-hidden mb-6">
+                    {/* Grid lines */}
+                    <div className="absolute inset-0 grid grid-cols-4 grid-rows-4 opacity-20 pointer-events-none">
+                        <div className="border-r border-gray-500"></div>
+                        <div className="border-r border-gray-500"></div>
+                        <div className="border-r border-gray-500"></div>
+                        <div className="border-r border-gray-500"></div>
+                    </div>
+                    
+                    <div className="absolute bottom-1 left-2 text-xs text-gray-500">Low (Bass)</div>
+                    <div className="absolute bottom-1 right-2 text-xs text-gray-500">High (Treble)</div>
+                    <div className="absolute bottom-1 left-1/2 text-xs text-gray-500">Mids</div>
+
+                    {/* Static Instruments (Ghosted) */}
+                    {/* Kick Drum (Low) */}
+                    <div className="absolute bottom-0 left-0 w-1/4 h-3/4 bg-red-900/30 rounded-tr-full z-0 flex items-end justify-center pb-2 text-red-500/50 text-xs font-bold">KICK</div>
+                    {/* Guitar/Vocals (High Mids) */}
+                    <div className="absolute bottom-0 right-10 w-1/3 h-2/3 bg-yellow-900/30 rounded-tl-full rounded-tr-full z-0 flex items-end justify-center pb-2 text-yellow-500/50 text-xs font-bold">GUITAR/VOCAL</div>
+
+                    {/* Bass Curves */}
+                    {toneMode === 'bedroom' ? (
+                         <svg className="absolute inset-0 w-full h-full z-10" viewBox="0 0 100 100" preserveAspectRatio="none">
+                            <path d="M0,100 C10,10 20,20 30,80 C50,90 70,80 80,30 C90,20 100,50 100,100" className="fill-purple-500/40 stroke-purple-500 stroke-[0.5]" />
+                             <text x="50" y="50" className="fill-white text-[3px] text-center">笑脸曲线 (Scooped)</text>
+                        </svg>
+                    ) : (
+                        <svg className="absolute inset-0 w-full h-full z-10" viewBox="0 0 100 100" preserveAspectRatio="none">
+                            <path d="M0,100 C10,60 20,40 40,20 C50,15 60,20 70,60 C80,90 100,100 100,100" className="fill-amber-500/60 stroke-amber-500 stroke-[0.5]" />
+                             <text x="45" y="40" className="fill-white text-[3px] font-bold">Sean Tone (Low-Mids)</text>
+                        </svg>
+                    )}
+                </div>
+
+                {/* Controls */}
+                <div className="grid grid-cols-2 gap-4">
+                    <button 
+                        onClick={() => setToneMode('bedroom')}
+                        className={`p-3 rounded-lg border text-sm font-medium transition-all ${
+                            toneMode === 'bedroom' ? 'bg-purple-900/50 border-purple-500 text-purple-200' : 'bg-gray-800 border-gray-700 text-gray-400'
+                        }`}
+                    >
+                        卧室音色 (Solo Tone)
+                        <div className="text-xs font-normal mt-1 opacity-70">
+                            低频轰头，高频刺耳，中频凹陷。自己听很爽，进乐队就没了。
+                        </div>
+                    </button>
+                    <button 
+                        onClick={() => setToneMode('studio')}
+                        className={`p-3 rounded-lg border text-sm font-medium transition-all ${
+                            toneMode === 'studio' ? 'bg-amber-900/50 border-amber-500 text-amber-200' : 'bg-gray-800 border-gray-700 text-gray-400'
+                        }`}
+                    >
+                        Sean 的录音室音色
+                        <div className="text-xs font-normal mt-1 opacity-70">
+                            砍掉超低和高频，突出中低频 (Low Mids)。像砖头一样填在底鼓和吉他之间。
+                        </div>
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+export default BassSimulator;
